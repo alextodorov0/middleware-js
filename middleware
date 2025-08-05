@@ -1,0 +1,52 @@
+const express = require('express');
+const axios = require('axios');
+
+const app = express();
+
+const CLIENT_ID = 'YOUR_PAYSEERA_CLIENT_ID';
+const CLIENT_SECRET = 'YOUR_PAYSEERA_CLIENT_SECRET';
+const REDIRECT_URI = 'https://your-service-name.onrender.com/paysera/oauth-callback';
+
+app.get('/paysera/oauth-callback', async (req, res) => {
+  const authCode = req.query.code;
+  if (!authCode) {
+    return res.status(400).send('Missing code parameter');
+  }
+
+  try {
+    // Exchange code for access token
+    const tokenResponse = await axios.post('https://www.paysera.com/oauth2/token', null, {
+      params: {
+        grant_type: 'authorization_code',
+        code: authCode,
+        client_id: CLIENT_ID,
+        client_secret: CLIENT_SECRET,
+        redirect_uri: REDIRECT_URI,
+      },
+    });
+
+    const accessToken = tokenResponse.data.access_token;
+
+    // Example: Call Paysera API with access token to get account info
+    const apiResponse = await axios.get('https://www.paysera.com/api/v1/user', {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    });
+
+    // Send back Paysera user info (or do further processing)
+    res.json({
+      message: 'OAuth successful',
+      userData: apiResponse.data,
+    });
+
+  } catch (error) {
+    console.error('Error during OAuth or API call:', error.response?.data || error.message);
+    res.status(500).send('OAuth or API call failed');
+  }
+});
+
+const PORT = process.env.PORT || 3000;
+app.listen(PORT, () => {
+  console.log(`Middleware server running on port ${PORT}`);
+});
